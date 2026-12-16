@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>European Roulette Detector</title>
+<style>
+body{margin:0;padding:20px;background:#10151c;color:white;font-family:Arial,sans-serif}
+.card{background:#1b2530;padding:18px;border-radius:14px;margin:15px 0}
+button{background:#198754;color:white;border:0;padding:14px;border-radius:8px;font-weight:bold}
+input{width:100%;margin:15px 0;color:white}
+video{width:100%;background:black;border-radius:10px}
+.status{color:#9ce2bd;font-weight:bold}
+</style>
+</head>
+<body>
+<h2>🎯 European Roulette Motion Detector</h2>
+<p>Ezugi Live European Roulette</p>
+
+<div class="card">
+<h3>1. Upload Video</h3>
+<input type="file" id="file" accept="video/*">
+<p id="status" class="status">Waiting for video...</p>
+<video id="video" controls playsinline></video>
+<p id="info">No video selected.</p>
+</div>
+
+<div class="card">
+<h3>2. Motion Analysis</h3>
+<button id="analyse">Analyse Video</button>
+<p id="frames">Frames: 0</p>
+<p id="motion">Image change: --</p>
+<p id="result">No analysis yet.</p>
+</div>
+
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+const file=document.getElementById('file');
+const video=document.getElementById('video');
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+let url=null;
+
+file.onchange=()=>{
+ const f=file.files[0];
+ if(!f)return;
+ if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(f);
+ video.src=url;
+ video.load();
+ document.getElementById('status').textContent='Loading video...';
+ document.getElementById('info').textContent=f.name;
+};
+
+video.onloadedmetadata=()=>{
+ document.getElementById('status').textContent='Video loaded successfully!';
+ document.getElementById('info').textContent=
+ video.videoWidth+' × '+video.videoHeight+
+ ' | '+video.duration.toFixed(1)+' seconds';
+};
+
+video.onerror=()=>{
+ document.getElementById('status').textContent='Video loading error. Try MP4 H.264.';
+};
+
+document.getElementById('analyse').onclick=async()=>{
+ if(!video.src||!video.duration){
+ alert('Upload a video first.');
+ return;
+ }
+
+ let previous=null;
+ let differences=[];
+ let count=0;
+ const step=Math.max(0.5,video.duration/40);
+ const button=document.getElementById('analyse');
+ button.disabled=true;
+
+ try{
+ for(let t=0;t<video.duration;t+=step){
+ video.currentTime=Math.min(t,video.duration-0.05);
+
+ await new Promise(resolve=>{
+ video.addEventListener('seeked',resolve,{once:true});
+ });
+
+ const scale=Math.min(1,640/video.videoWidth);
+ canvas.width=Math.round(video.videoWidth*scale);
+ canvas.height=Math.round(video.videoHeight*scale);
+ ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+ let current=[];
+
+ for(let i=0;i<pixels.length;i+=32){
+ current.push((pixels[i]+pixels[i+1]+pixels[i+2])/3);
+ }
+
+ if(previous){
+ let diff=0;
+ for(let i=0;i<current.length;i++){
+ diff+=Math.abs(current[i]-previous[i]);
+ }
+ differences.push(diff/current.length);
+ }
+
+ previous=current;
+ count++;
+ document.getElementById('frames').textContent='Frames: '+count;
+ }
+
+ const avg=differences.reduce((a,b)=>a+b,0)/Math.max(1,differences.length);
+
+ document.getElementById('motion').textContent='Image change: '+avg.toFixed(2);
+ document.getElementById('result').textContent=
+ 'Basic frame analysis complete. Ball tracking and landing prediction are not implemented.';
+ document.getElementById('status').textContent='Analysis complete!';
+ }catch(e){
+ document.getElementById('status').textContent='Analysis failed: '+e.message;
+ }finally{
+ button.disabled=false;
+ }
+};
+</script>
+</body>
+</html>
