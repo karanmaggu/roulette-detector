@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Roulette Video Test v4</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#10151c;color:#f4f6f8;font:16px -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:720px;margin:auto;padding:18px 14px 40px}h1{font-size:22px}.card{background:#1b2530;border:1px solid #354353;border-radius:14px;padding:15px;margin:14px 0}
+p{color:#c1cbd5;line-height:1.45;font-size:14px}
+input[type=file]{display:block;width:100%;padding:14px 8px;margin:12px 0;background:#263646;border:1px solid #63778a;border-radius:10px;color:white;font-size:15px}
+video{display:block;width:100%;max-height:58vh;background:#050709;border-radius:10px;margin-top:12px}
+#status{font-weight:700;color:#9ce2bd;white-space:pre-wrap;overflow-wrap:anywhere}#details{font-size:12px;color:#aebbc8;white-space:pre-wrap;overflow-wrap:anywhere}
+button{padding:12px 16px;border-radius:9px;border:1px solid #64788b;background:#293b4c;color:white;font-weight:700}
+</style>
+</head>
+<body><main>
+<h1>European Roulette — Video Test v4</h1>
+<p>This version uses the iPhone's native file picker directly. The video is processed locally in Safari; it is not sent to a server.</p>
+<div class="card">
+<b>1. Choose your recording</b>
+<input id="pick" type="file" accept="video/*,.mp4,.mov,.m4v">
+<div id="status">Waiting for you to select a video.</div>
+<p id="fileinfo">No file selected yet.</p>
+</div>
+<div class="card">
+<b>2. Video preview</b>
+<video id="preview" controls playsinline webkit-playsinline preload="metadata"></video>
+<p>If the video is selected but this stays black, check the diagnostic details below and send me a screenshot.</p>
+</div>
+<div class="card"><b>Diagnostics</b><p id="details">Ready.</p></div>
+<script>
+(function(){
+ const picker=document.getElementById('pick'), video=document.getElementById('preview');
+ const status=document.getElementById('status'), info=document.getElementById('fileinfo'), details=document.getElementById('details');
+ let url=null;
+ function diag(s){details.textContent=s}
+ picker.addEventListener('change',function(){
+   const f=picker.files && picker.files[0];
+   if(!f){status.textContent='No file was returned by the picker.';return;}
+   status.textContent='File selected. Preparing preview…';
+   info.textContent='Name: '+f.name+'\nSize: '+(f.size/1048576).toFixed(2)+' MB\nType: '+(f.type||'not reported');
+   if(url){URL.revokeObjectURL(url);url=null}
+   video.pause();video.removeAttribute('src');video.load();
+   try{
+     url=URL.createObjectURL(f);
+     video.src=url;
+     video.load();
+     diag('File selected successfully.\nObject URL: created\nBrowser: '+navigator.userAgent);
+   }catch(e){
+     status.textContent='Could not create video preview: '+e.message;
+     diag('JavaScript error: '+e.name+' — '+e.message);
+   }
+ });
+ video.addEventListener('loadedmetadata',function(){
+   status.textContent='Video metadata loaded. Preview should now be available.';
+   info.textContent+=' \nDimensions: '+video.videoWidth+' × '+video.videoHeight+'\nDuration: '+(isFinite(video.duration)?video.duration.toFixed(1)+' seconds':'unknown');
+   diag(details.textContent+'\nEvent: loadedmetadata');
+ });
+ video.addEventListener('loadeddata',function(){status.textContent='Video frame loaded. Press Play in the video player.';diag(details.textContent+'\nEvent: loadeddata')});
+ video.addEventListener('canplay',function(){diag(details.textContent+'\nEvent: canplay')});
+ video.addEventListener('error',function(){
+   const e=video.error, c=e?e.code:0;
+   const messages={1:'Playback aborted',2:'Local file read error',3:'Video decoding failed — try an H.264 MP4 export',4:'Unsupported video format'};
+   status.textContent='Safari video error '+c+': '+(messages[c]||'Unknown playback error');
+   diag(details.textContent+'\nVideo error code: '+c+'\nMessage: '+(e?e.message:'unavailable'));
+ });
+ window.addEventListener('pagehide',function(){if(url)URL.revokeObjectURL(url)});
+})();
+</script>
+</main></body></html>
